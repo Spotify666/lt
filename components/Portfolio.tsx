@@ -74,7 +74,7 @@ export default function Portfolio({ profile, composed, viewLabel, viewNote }: Pr
                   className="mt-4 font-serif text-[clamp(3.1rem,10vw,9.5rem)] leading-[0.9] tracking-[-0.02em] text-balance sm:mt-5"
                 >
                   {profile.name}
-                  <span className="text-mute italic"> — {profile.role}</span>
+                  <span className="text-mute italic"> {profile.role}</span>
                 </m.h1>
               </div>
               {photo && (
@@ -226,7 +226,7 @@ function Header({ profile }: { profile: Profile }) {
       <nav className="relative mx-auto flex h-14 max-w-[1440px] items-center justify-between px-5 sm:px-8" aria-label="Main">
         <a href="#top" className="label truncate text-paper">
           {profile.name}
-          <span className="text-faint"> &nbsp;—&nbsp; {profile.role}</span>
+          <span className="ml-3 text-faint">{profile.role}</span>
         </a>
         <span className="label pointer-events-none absolute left-1/2 hidden -translate-x-1/2 text-mute md:block">
           <Rolling />
