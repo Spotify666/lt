@@ -3,6 +3,7 @@
 import { AnimatePresence, LazyMotion, MotionConfig, domAnimation, m } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { preconnect } from "react-dom";
+import { Cursor, Rolling, TabWhisper } from "@/components/Ambient";
 import EyeButton from "@/components/EyeButton";
 import { PLATFORM_LABEL, youtubeId } from "@/lib/media";
 import type { Composed, Item, Profile } from "@/lib/types";
@@ -38,10 +39,13 @@ export default function Portfolio({ profile, composed, viewLabel, viewNote }: Pr
     <LazyMotion features={domAnimation} strict>
       <MotionConfig reducedMotion="user" transition={{ duration: 0.28, ease: EASE }}>
         <Header profile={profile} />
+        <Cursor />
+        <TabWhisper />
 
         <main id="top">
           {/* Intro */}
-          <section className="mx-auto max-w-[1440px] px-5 pt-28 pb-10 sm:px-8 sm:pt-40 sm:pb-16">
+          <section className="relative isolate mx-auto max-w-[1440px] px-5 pt-28 pb-10 sm:px-8 sm:pt-40 sm:pb-16">
+            <div className="leak" aria-hidden />
             <div className="flex items-end justify-between gap-8">
               <div className="min-w-0">
                 {photo && (
@@ -90,7 +94,12 @@ export default function Portfolio({ profile, composed, viewLabel, viewNote }: Pr
               transition={{ duration: 0.5, delay: 0.12 }}
               className="mt-7 flex flex-col gap-6 sm:mt-8 sm:flex-row sm:items-end sm:justify-between"
             >
-              <p className="max-w-[46ch] text-[15px] leading-relaxed text-mute text-pretty">{viewNote || profile.intro}</p>
+              <div>
+                <p className="max-w-[46ch] text-[15px] leading-relaxed text-mute text-pretty">{viewNote || profile.intro}</p>
+                <p className="label mt-4 text-mute md:hidden">
+                  <Rolling />
+                </p>
+              </div>
               <EyeButton href="#work" />
             </m.div>
           </section>
@@ -101,6 +110,7 @@ export default function Portfolio({ profile, composed, viewLabel, viewNote }: Pr
               <button
                 onClick={() => open(lead)}
                 onPointerEnter={warmPlayer}
+                data-cursor={isPlayable(lead) ? "Play" : "Open"}
                 className="frame-lines group relative block w-full overflow-hidden bg-ink-2 text-left sm:rounded-[3px]"
               >
                 <div className="aspect-[4/3] sm:aspect-[2.2/1]">
@@ -146,8 +156,10 @@ export default function Portfolio({ profile, composed, viewLabel, viewNote }: Pr
                 {sections.map((s) => (
                   <m.section
                     key={s.id}
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
+                    initial={{ opacity: 0, y: 24, filter: "blur(6px)" }}
+                    whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                    viewport={{ once: true, margin: "0px 0px -12% 0px" }}
+                    transition={{ duration: 0.7, ease: EASE }}
                     exit={{ opacity: 0, transition: { duration: 0.12 } }}
                     className="border-t border-line pt-5 pb-12 first:border-t-0 sm:pb-14"
                   >
@@ -211,11 +223,14 @@ function Header({ profile }: { profile: Profile }) {
         scrolled ? "border-b border-line bg-ink/80 backdrop-blur-md" : "border-b border-transparent"
       }`}
     >
-      <nav className="mx-auto flex h-14 max-w-[1440px] items-center justify-between px-5 sm:px-8" aria-label="Main">
+      <nav className="relative mx-auto flex h-14 max-w-[1440px] items-center justify-between px-5 sm:px-8" aria-label="Main">
         <a href="#top" className="label truncate text-paper">
           {profile.name}
           <span className="text-faint"> &nbsp;—&nbsp; {profile.role}</span>
         </a>
+        <span className="label pointer-events-none absolute left-1/2 hidden -translate-x-1/2 text-mute md:block">
+          <Rolling />
+        </span>
         <div className="flex shrink-0 items-center gap-6 sm:gap-8">
           <a href="#work" className="label text-mute transition-colors hover:text-paper">Work</a>
           <a href="#contact" className="label text-mute transition-colors hover:text-paper">Contact</a>
@@ -277,16 +292,18 @@ function FilterBar({
 function Card({ item, group, onOpen }: { item: Item; group: string; onOpen: (i: Item) => void }) {
   const play = isPlayable(item);
   return (
-    <button onClick={() => onOpen(item)} onPointerEnter={play ? warmPlayer : undefined} className="group block w-full text-left">
+    <button
+      onClick={() => onOpen(item)}
+      onPointerEnter={play ? warmPlayer : undefined}
+      data-cursor={play ? "Play" : "Open"}
+      className="group block w-full text-left"
+    >
       <div className="relative aspect-video overflow-hidden rounded-[3px] bg-ink-2">
         {item.thumb ? (
-          <Img src={item.thumb} className="opacity-90 group-hover:scale-[1.03] group-hover:opacity-100" />
+          <Img src={item.thumb} className="opacity-90 saturate-[.62] group-hover:scale-[1.03] group-hover:opacity-100 group-hover:saturate-100" />
         ) : (
           <Placeholder item={item} />
         )}
-        <span className="absolute right-3 bottom-3 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
-          <PlayBadge item={item} />
-        </span>
       </div>
       <p className="mt-3 text-[15px] leading-snug text-paper text-pretty transition-colors group-hover:text-white">{item.title}</p>
       <p className="label mt-1.5 text-faint">
@@ -321,7 +338,7 @@ function Img({ src, fallback, eager, className = "" }: { src: string; fallback?:
       onError={(e) => {
         if (fallback && e.currentTarget.src !== fallback) e.currentTarget.src = fallback;
       }}
-      className={`h-full w-full object-cover transition-[transform,opacity] duration-700 ease-[var(--ease-out-quint)] ${
+      className={`h-full w-full object-cover transition-[transform,opacity,filter] duration-700 ease-[var(--ease-out-quint)] ${
         loaded ? "" : "!opacity-0"
       } ${className}`}
     />

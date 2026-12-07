@@ -18,7 +18,8 @@
 }
 
 :root { color-scheme: dark; }
-html { background: var(--color-ink); scroll-behavior: smooth; scroll-padding-top: 7.5rem; }
+html { background: var(--color-ink); scroll-behavior: smooth; scroll-padding-top: 7.5rem; overflow-x: clip; }
+body { overflow-x: clip; }
 body {
   background: var(--color-ink);
   color: var(--color-paper);
@@ -49,3 +50,13 @@ a:hover > .eye-ring { animation-duration: 9s; }
 .frame-lines::after { right: 18px; bottom: 18px; border-right: 1px solid; border-bottom: 1px solid; }
 .frame-lines:hover::before { top: 12px; left: 12px; }
 .frame-lines:hover::after { right: 12px; bottom: 12px; }
+/* recording light */
+.rec-dot { width: 6px; height: 6px; border-radius: 999px; background: #e5484d; box-shadow: 0 0 10px #e5484d; animation: rec 2.4s ease-in-out infinite; }
+@keyframes rec { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+/* a slow warm light leak behind the intro */
+.leak { position: absolute; inset: -20% -10% auto auto; width: 60vw; height: 60vw; max-width: 900px; max-height: 900px; pointer-events: none; z-index: -1;
+  background: radial-gradient(closest-side, rgb(227 178 107 / 0.10), rgb(229 72 77 / 0.04) 55%, transparent 72%);
+  filter: blur(40px); animation: leak 26s ease-in-out infinite alternate; }
+@keyframes leak { 0% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(-8vw, 6vh, 0) scale(1.15); } 100% { transform: translate3d(-3vw, -4vh, 0) scale(0.95); } }
+@media (prefers-reduced-motion: reduce) { .rec-dot, .leak { animation: none; } }
+@media (hover: hover) and (pointer: fine) { [data-cursor], [data-cursor] * { cursor: none; } }

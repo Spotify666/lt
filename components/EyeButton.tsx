@@ -78,6 +78,7 @@ export default function EyeButton({ href, label = "Watch the work" }: { href: st
       ref={root}
       href={href}
       aria-label={label}
+      data-cursor=""
       className="group relative inline-grid size-[104px] shrink-0 place-items-center rounded-full text-paper outline-offset-4 sm:size-[124px]"
     >
       {/* turning ring of text */}
