@@ -1,0 +1,38 @@
+@import "tailwindcss";
+@import "@fontsource/instrument-serif/400.css";
+@import "@fontsource/instrument-serif/400-italic.css";
+
+@theme {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
+  --color-ink: #0a0a09;
+  --color-ink-2: #121211;
+  --color-ink-3: #1a1a18;
+  --color-paper: #ecebe6;
+  --color-mute: #8b8a83;
+  --color-faint: #55544f;
+  --color-line: rgb(255 255 255 / 0.08);
+  --color-glow: #e3b26b;
+  --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+:root { color-scheme: dark; }
+html { background: var(--color-ink); scroll-behavior: smooth; scroll-padding-top: 7.5rem; }
+body {
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+::selection { background: var(--color-glow); color: var(--color-ink); }
+:focus-visible { outline: 1.5px solid var(--color-glow); outline-offset: 3px; border-radius: 2px; }
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.label { font-family: var(--font-mono); font-size: 0.6875rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.grain::after {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 60; opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
