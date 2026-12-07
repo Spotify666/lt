@@ -91,7 +91,7 @@ export default function Portfolio({ profile, composed, viewLabel, viewNote }: Pr
             >
               <p className="max-w-[46ch] text-[15px] leading-relaxed text-mute text-pretty">{viewNote || profile.intro}</p>
               <a href="#work" className="label group inline-flex items-center gap-2 text-paper">
-                {composed.total} works
+                View work
                 <span className="transition-transform duration-300 ease-out group-hover:translate-y-0.5">↓</span>
               </a>
             </m.div>
@@ -140,7 +140,6 @@ export default function Portfolio({ profile, composed, viewLabel, viewNote }: Pr
           <section id="work" ref={workRef} className="mt-16 sm:mt-28">
             <FilterBar
               sections={composed.sections}
-              total={composed.total - composed.featured.length}
               active={filter}
               onPick={pick}
             />
@@ -154,12 +153,7 @@ export default function Portfolio({ profile, composed, viewLabel, viewNote }: Pr
                     exit={{ opacity: 0, transition: { duration: 0.12 } }}
                     className="border-t border-line pt-5 pb-12 first:border-t-0 sm:pb-14"
                   >
-                    <div className="mb-5 flex items-baseline justify-between gap-4 sm:mb-6">
-                      <h2 className="font-serif text-[1.75rem] leading-none sm:text-4xl">{s.title}</h2>
-                      <span className="label text-faint">
-                        {s.items.length} {s.items.length === 1 ? "work" : "works"}
-                      </span>
-                    </div>
+                    <h2 className="mb-5 font-serif text-[1.75rem] leading-none sm:mb-6 sm:text-4xl">{s.title}</h2>
                     <div className="grid grid-cols-1 gap-x-4 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">
                       {s.items.map((it) => (
                         <Card key={it.id} item={it} group={s.title} onOpen={open} />
@@ -237,20 +231,18 @@ function Header({ profile }: { profile: Profile }) {
 
 function FilterBar({
   sections,
-  total,
   active,
   onPick,
 }: {
   sections: Composed["sections"];
-  total: number;
   active: string;
   onPick: (id: string) => void;
 }) {
-  const chips = [{ id: "all", title: "All", count: total }, ...sections.map((s) => ({ id: s.id, title: s.title, count: s.items.length }))];
+  const chips = [{ id: "all", title: "All" }, ...sections.map((s) => ({ id: s.id, title: s.title }))];
   return (
     <div className="sticky top-14 z-30 mb-6 border-y border-line bg-ink/90 backdrop-blur-md">
       <div
-        className="no-scrollbar mx-auto flex max-w-[1440px] gap-1 overflow-x-auto px-3 py-2.5 [mask-image:linear-gradient(to_right,transparent,#000_16px,#000_calc(100%-24px),transparent)] sm:px-6 sm:[mask-image:none]"
+        className="no-scrollbar mx-auto flex max-w-[1440px] gap-1 overflow-x-auto px-3 py-2.5 [mask-image:linear-gradient(to_right,transparent,#000_16px,#000_calc(100%-24px),transparent)] sm:flex-wrap sm:overflow-visible sm:px-6 sm:[mask-image:none]"
         role="tablist"
         aria-label="Filter work"
       >
@@ -273,9 +265,7 @@ function FilterBar({
                   transition={{ type: "spring", duration: 0.35, bounce: 0.12 }}
                 />
               )}
-              <span className="relative">
-                {c.title} <span className={on ? "text-ink/50" : "text-faint"}>{c.count}</span>
-              </span>
+              <span className="relative">{c.title}</span>
             </button>
           );
         })}
