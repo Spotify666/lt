@@ -60,6 +60,9 @@ export async function saveViewAction(input: {
   note?: string;
   groups: string[];
   featured: string[];
+  itemOrder?: Record<string, string[]>;
+  hiddenItems?: string[];
+  hiddenGroups?: string[];
 }): Promise<Result<View>> {
   return run(async () => {
     const data = await getFreshData();
@@ -80,6 +83,13 @@ export async function saveViewAction(input: {
       note: input.note?.trim() || undefined,
       groups: [...new Set(input.groups)].filter((g) => groupIds.has(g)),
       featured: [...new Set(input.featured)].filter((i) => itemIds.has(i)),
+      itemOrder: Object.fromEntries(
+        Object.entries(input.itemOrder ?? {})
+          .filter(([g, ids]) => groupIds.has(g) && Array.isArray(ids))
+          .map(([g, ids]) => [g, [...new Set(ids)].filter((i) => itemIds.has(i))]),
+      ),
+      hiddenItems: [...new Set(input.hiddenItems ?? [])].filter((i) => itemIds.has(i)),
+      hiddenGroups: [...new Set(input.hiddenGroups ?? [])].filter((g) => groupIds.has(g)),
       createdAt: prev?.createdAt ?? now,
       updatedAt: now,
     };

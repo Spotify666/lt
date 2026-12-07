@@ -35,7 +35,7 @@ export default async function ViewPage({ params }: Params) {
   return (
     <Portfolio
       profile={data.profile}
-      composed={compose(data, { groups: view.groups, featured: view.featured })}
+      composed={compose(data, view)}
       viewLabel={view.label}
       viewNote={view.note}
     />

@@ -35,6 +35,11 @@ export type View = {
   note?: string;
   groups: string[];
   featured: string[];
+  /** Per section: item ids in the order this view shows them (others follow in default order). */
+  itemOrder?: Record<string, string[]>;
+  /** Items and whole sections left out of this view. */
+  hiddenItems?: string[];
+  hiddenGroups?: string[];
   createdAt: string;
   updatedAt: string;
 };
@@ -47,6 +52,14 @@ export type SiteData = {
   home: { featured: string[] };
   views: View[];
   updatedAt: string | null;
+};
+
+export type Arrangement = {
+  groups?: string[];
+  featured?: string[];
+  itemOrder?: Record<string, string[]>;
+  hiddenItems?: string[];
+  hiddenGroups?: string[];
 };
 
 export type Section = { id: string; title: string; items: Item[] };

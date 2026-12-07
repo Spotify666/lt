@@ -1,30 +1,40 @@
-import type { Composed, SiteData } from "./types";
+import type { Arrangement, Composed, Item, SiteData } from "./types";
 
-/** Apply a precedence list: chosen groups first (in that order), then every other group in the
- *  default order. Featured items are pulled to the top and not repeated below. Hidden items and
- *  empty groups are dropped. */
-export function compose(
-  data: SiteData,
-  order: { groups?: string[]; featured?: string[] } = {},
-): Composed {
-  const visible = data.items.filter((i) => !i.hidden);
+/** Order a section's items: ids listed in `order` first (in that order), the rest in default order. */
+export function orderItems<T extends { id: string }>(items: T[], order?: string[]): T[] {
+  if (!order?.length) return items;
+  const rank = new Map(order.map((id, i) => [id, i]));
+  return [...items].sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity) || items.indexOf(a) - items.indexOf(b));
+}
+
+/** Apply a view: chosen sections first (in that order), then every other section in the default
+ *  order; items within a section in the chosen order. Highlighted items are pulled to the top and
+ *  not repeated below. Items and sections left out of the view, and empty sections, are dropped. */
+export function compose(data: SiteData, a: Arrangement = {}): Composed {
+  const hiddenItems = new Set(a.hiddenItems ?? []);
+  const hiddenGroups = new Set(a.hiddenGroups ?? []);
+  const visible = data.items.filter((i) => !i.hidden && !hiddenItems.has(i.id) && !hiddenGroups.has(i.groupId));
   const byId = new Map(visible.map((i) => [i.id, i]));
-  const featured = (order.featured ?? data.home.featured)
+  const featured = (a.featured?.length ? a.featured : data.home.featured)
     .map((id) => byId.get(id))
-    .filter((i): i is NonNullable<typeof i> => Boolean(i));
+    .filter((i): i is Item => Boolean(i));
   const featuredIds = new Set(featured.map((i) => i.id));
 
   const known = new Set(data.groups.map((g) => g.id));
-  const lead = (order.groups ?? []).filter((id) => known.has(id));
+  const lead = (a.groups ?? []).filter((id) => known.has(id));
   const leadSet = new Set(lead);
   const groupOrder = [...lead, ...data.groups.map((g) => g.id).filter((id) => !leadSet.has(id))];
   const groupById = new Map(data.groups.map((g) => [g.id, g]));
 
   const sections = groupOrder
+    .filter((gid) => !hiddenGroups.has(gid))
     .map((gid) => ({
       id: gid,
       title: groupById.get(gid)!.title,
-      items: visible.filter((i) => i.groupId === gid && !featuredIds.has(i.id)),
+      items: orderItems(
+        visible.filter((i) => i.groupId === gid && !featuredIds.has(i.id)),
+        a.itemOrder?.[gid],
+      ),
     }))
     .filter((s) => s.items.length > 0);
 
