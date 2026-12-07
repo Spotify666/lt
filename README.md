@@ -1,5 +1,7 @@
 # Mouryaila — portfolio with shareable ordered views
 
+Live: https://mouryaila.vercel.app
+
 The Linktree portfolio as a fast, dark, minimal site, plus shareable links that put the work a client cares about first.
 
 - `/` is the main site in the default order.
