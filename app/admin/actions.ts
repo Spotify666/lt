@@ -1,6 +1,6 @@
 "use server";
 
-import { updateTag } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { headers } from "next/headers";
 import { isAdmin, login, logout } from "@/lib/auth";
 import { fetchLinktree } from "@/lib/linktree";
@@ -15,9 +15,11 @@ async function guard() {
   if (!(await isAdmin())) throw new Error("Not signed in.");
 }
 
-async function commit(data: SiteData) {
+async function commit(data: SiteData, paths: string[] = []) {
   await saveData(data);
   updateTag(DATA_TAG);
+  // A link page that was once "not found" is stored as such; refresh the ones this save touches.
+  for (const p of paths) revalidatePath(p);
 }
 
 const run = async <T,>(fn: () => Promise<Result<T>>): Promise<Result<T>> => {
@@ -94,7 +96,7 @@ export async function saveViewAction(input: {
       updatedAt: now,
     };
     data.views = prev ? data.views.map((v) => (v === prev ? view : v)) : [view, ...data.views];
-    await commit(data);
+    await commit(data, [`/${slug}`, ...(input.originalSlug && input.originalSlug !== slug ? [`/${input.originalSlug}`] : [])]);
     return { ok: true, data: view };
   });
 }
@@ -103,7 +105,7 @@ export async function deleteViewAction(slug: string): Promise<Result> {
   return run(async () => {
     const data = await getFreshData();
     data.views = data.views.filter((v) => v.slug !== slug);
-    await commit(data);
+    await commit(data, [`/${slug}`]);
     return { ok: true };
   });
 }
