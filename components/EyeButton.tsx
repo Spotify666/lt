@@ -2,8 +2,8 @@
 
 import { useEffect, useRef } from "react";
 
-/** A small "View work" pill with an eye that blinks now and then. */
-export default function EyeButton({ href, label = "View work" }: { href: string; label?: string }) {
+/** A small "Work" pill with an eye that blinks now and then. */
+export default function EyeButton({ href, label = "Work" }: { href: string; label?: string }) {
   const lid = useRef<SVGGElement>(null);
 
   useEffect(() => {
@@ -24,12 +24,19 @@ export default function EyeButton({ href, label = "View work" }: { href: string;
   return (
     <a
       href={href}
-      className="group inline-flex h-9 shrink-0 self-start sm:self-auto items-center gap-2 rounded-full border border-line px-3.5 text-[13px] text-paper transition-[background-color,border-color,color] duration-300 hover:border-paper hover:bg-paper hover:text-ink"
+      className="group inline-flex h-9 shrink-0 self-start sm:self-auto items-center gap-2.5 rounded-full border border-line pl-3.5 pr-4 text-[13px] leading-none text-paper transition-[background-color,border-color,color] duration-300 hover:border-paper hover:bg-paper hover:text-ink"
     >
-      <svg viewBox="0 0 24 16" className="w-[18px]" aria-hidden>
-        <g ref={lid} style={{ transformOrigin: "12px 8px" }}>
-          <path d="M1 8 C 5 2, 19 2, 23 8 C 19 14, 5 14, 1 8 Z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
-          <circle cx="12" cy="8" r="2.6" fill="currentColor" />
+      <svg viewBox="0 0 20 12" width="20" height="12" className="block shrink-0 overflow-visible" aria-hidden>
+        <g ref={lid} style={{ transformOrigin: "10px 6px", transformBox: "view-box" }}>
+          <path
+            d="M1 6 Q 10 -2.6 19 6 Q 10 14.6 1 6 Z"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.25"
+            strokeLinejoin="round"
+            vectorEffect="non-scaling-stroke"
+          />
+          <circle cx="10" cy="6" r="2.5" fill="currentColor" />
         </g>
       </svg>
       {label}
