@@ -5,7 +5,7 @@ import { preconnect } from "react-dom";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Mouryaila — DOP", template: "%s — Mouryaila" },
+  title: { default: "Mourya Ila — DOP", template: "%s — Mourya Ila" },
   description: "Selected work: commercials, music videos, web series and short films.",
 };
 

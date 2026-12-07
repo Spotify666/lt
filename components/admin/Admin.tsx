@@ -1069,7 +1069,7 @@ function ProfileTab({ data, setData, notify }: TabProps) {
       </div>
 
       <div className="mt-6 grid gap-5 sm:grid-cols-2">
-        <Field label="Name"><Input value={p.name} onChange={set("name")} placeholder="Mouryaila" /></Field>
+        <Field label="Name"><Input value={p.name} onChange={set("name")} placeholder="Mourya Ila" /></Field>
         <Field label="Role"><Input value={p.role} onChange={set("role")} placeholder="DOP" /></Field>
         <div className="sm:col-span-2">
           <Field label="Intro"><Input value={p.intro ?? ""} onChange={set("intro")} /></Field>

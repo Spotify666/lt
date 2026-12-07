@@ -1,6 +1,7 @@
 "use server";
 
 import { updateTag } from "next/cache";
+import { headers } from "next/headers";
 import { isAdmin, login, logout } from "@/lib/auth";
 import { fetchLinktree } from "@/lib/linktree";
 import { platformOf } from "@/lib/media";
@@ -28,12 +29,23 @@ const run = async <T,>(fn: () => Promise<Result<T>>): Promise<Result<T>> => {
   }
 };
 
+// Best-effort brute-force guard for the short admin code (per server instance).
+const attempts = new Map<string, { n: number; until: number }>();
+
 export async function loginAction(_: unknown, form: FormData): Promise<{ error?: string }> {
+  const h = await headers();
+  const ip = (h.get("x-forwarded-for") ?? "local").split(",")[0].trim();
+  const now = Date.now();
+  const a = attempts.get(ip);
+  if (a && a.until > now) return { error: "Too many tries. Wait 15 minutes." };
   const ok = await login(String(form.get("password") ?? ""));
   if (!ok) {
-    await new Promise((r) => setTimeout(r, 600));
-    return { error: "Wrong password." };
+    const n = (a && a.until === 0 ? a.n : 0) + 1;
+    attempts.set(ip, { n: n >= 5 ? 0 : n, until: n >= 5 ? now + 15 * 60_000 : 0 });
+    await new Promise((r) => setTimeout(r, 700));
+    return { error: n >= 5 ? "Too many tries. Wait 15 minutes." : "That code isn’t right." };
   }
+  attempts.delete(ip);
   return {};
 }
 
@@ -126,7 +138,7 @@ export async function saveProfileAction(profile: Profile): Promise<Result> {
     const data = await getFreshData();
     data.profile = {
       ...data.profile,
-      name: profile.name.trim() || "Mouryaila",
+      name: profile.name.trim() || "Mourya Ila",
       role: profile.role.trim() || "DOP",
       intro: profile.intro?.trim() ?? "",
       instagram: profile.instagram?.trim() || null,

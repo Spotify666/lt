@@ -10,4 +10,4 @@ When a change is ready:
 
 Notes
 - Content and views live in a private Vercel Blob store (`portfolio/site.json`), not in git.
-- `ADMIN_PASSWORD` is set in Vercel by the owner. Never commit secrets.
+- The admin code lives only in the Vercel env var `ADMIN_PASSWORD` (sensitive). Never put it in the repo, which is public.

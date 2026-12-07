@@ -19,7 +19,12 @@ function normalize(raw: unknown): SiteData {
   const s = seed as SiteData;
   return {
     version: 1,
-    profile: { ...s.profile, ...(d.profile ?? {}) },
+    profile: (() => {
+      const p = { ...s.profile, ...(d.profile ?? {}) };
+      // The name was first imported as one word; it is two.
+      if (p.name === "Mouryaila") p.name = "Mourya Ila";
+      return p;
+    })(),
     groups: d.groups ?? s.groups,
     items: d.items ?? s.items,
     home: d.home ?? s.home,
@@ -42,7 +47,8 @@ async function readRaw(): Promise<SiteData> {
 }
 
 /** Cached read. Invalidated by tag whenever the admin saves. */
-export const getData = unstable_cache(readRaw, ["site-data-v1"], { tags: [DATA_TAG] });
+const cachedRead = unstable_cache(readRaw, ["site-data-v2"], { tags: [DATA_TAG] });
+export const getData = async () => normalize(await cachedRead());
 
 /** Uncached read for the admin, so edits always start from the latest saved version. */
 export const getFreshData = readRaw;

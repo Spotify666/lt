@@ -3,6 +3,7 @@
 import { AnimatePresence, LazyMotion, MotionConfig, domAnimation, m } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { preconnect } from "react-dom";
+import EyeButton from "@/components/EyeButton";
 import { PLATFORM_LABEL, youtubeId } from "@/lib/media";
 import type { Composed, Item, Profile } from "@/lib/types";
 
@@ -87,13 +88,10 @@ export default function Portfolio({ profile, composed, viewLabel, viewNote }: Pr
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.5, delay: 0.12 }}
-              className="mt-7 flex flex-col gap-5 sm:mt-8 sm:flex-row sm:items-end sm:justify-between"
+              className="mt-7 flex flex-col gap-6 sm:mt-8 sm:flex-row sm:items-end sm:justify-between"
             >
               <p className="max-w-[46ch] text-[15px] leading-relaxed text-mute text-pretty">{viewNote || profile.intro}</p>
-              <a href="#work" className="label group inline-flex items-center gap-2 text-paper">
-                View work
-                <span className="transition-transform duration-300 ease-out group-hover:translate-y-0.5">↓</span>
-              </a>
+              <EyeButton href="#work" />
             </m.div>
           </section>
 
@@ -103,7 +101,7 @@ export default function Portfolio({ profile, composed, viewLabel, viewNote }: Pr
               <button
                 onClick={() => open(lead)}
                 onPointerEnter={warmPlayer}
-                className="group relative block w-full overflow-hidden bg-ink-2 text-left sm:rounded-[3px]"
+                className="frame-lines group relative block w-full overflow-hidden bg-ink-2 text-left sm:rounded-[3px]"
               >
                 <div className="aspect-[4/3] sm:aspect-[2.2/1]">
                   {lead.thumb ? (
