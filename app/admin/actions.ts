@@ -5,7 +5,7 @@ import { isAdmin, login, logout } from "@/lib/auth";
 import { fetchLinktree } from "@/lib/linktree";
 import { platformOf } from "@/lib/media";
 import { slugError, toSlug } from "@/lib/slug";
-import { DATA_TAG, getFreshData, saveData } from "@/lib/store";
+import { DATA_TAG, getFreshData, saveData, saveMedia } from "@/lib/store";
 import type { Group, Item, Profile, SiteData, View } from "@/lib/types";
 
 type Result<T = undefined> = { ok: true; data?: T; message?: string } | { ok: false; error: string };
@@ -131,6 +131,8 @@ export async function saveProfileAction(profile: Profile): Promise<Result> {
       intro: profile.intro?.trim() ?? "",
       instagram: profile.instagram?.trim() || null,
       linktree: profile.linktree?.trim() || data.profile.linktree,
+      photo: profile.photo || null,
+      showPhoto: Boolean(profile.showPhoto && profile.photo),
     };
     await commit(data);
     return { ok: true };
@@ -171,5 +173,17 @@ export async function syncLinktreeAction(): Promise<
       ok: true,
       data: { addedItems: addedItems.map((i) => i.title), addedGroups: addedGroups.map((g) => g.title), missing },
     };
+  });
+}
+
+export async function uploadPhotoAction(form: FormData): Promise<Result<string>> {
+  return run(async () => {
+    const file = form.get("photo");
+    if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Choose an image." };
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return { ok: false, error: "Use a JPG, PNG or WebP image." };
+    if (file.size > 4 * 1024 * 1024) return { ok: false, error: "Image is too large (max 4 MB)." };
+    const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+    const url = await saveMedia(`photo-${Date.now().toString(36)}.${ext}`, await file.arrayBuffer(), file.type);
+    return { ok: true, data: url };
   });
 }

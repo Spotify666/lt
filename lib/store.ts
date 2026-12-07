@@ -63,3 +63,21 @@ export async function saveData(data: SiteData) {
   await fs.mkdir(path.dirname(LOCAL_FILE), { recursive: true });
   await fs.writeFile(LOCAL_FILE, body);
 }
+
+/** Stores an uploaded image and returns its public path (/media/<name>). */
+export async function saveMedia(name: string, bytes: ArrayBuffer, contentType: string) {
+  if (hasBlob()) {
+    await put(`media/${name}`, bytes, {
+      access: "private",
+      addRandomSuffix: false,
+      allowOverwrite: true,
+      contentType,
+    });
+  } else {
+    if (process.env.VERCEL) throw new Error("Storage is not connected.");
+    const dir = path.join(process.cwd(), ".data", "media");
+    await fs.mkdir(dir, { recursive: true });
+    await fs.writeFile(path.join(dir, name), new Uint8Array(bytes));
+  }
+  return `/media/${name}`;
+}

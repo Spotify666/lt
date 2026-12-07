@@ -9,8 +9,10 @@ import {
   saveProfileAction,
   saveViewAction,
   syncLinktreeAction,
+  uploadPhotoAction,
 } from "@/app/admin/actions";
 import { PLATFORM_LABEL, platformOf, thumbFor } from "@/lib/media";
+import { compose } from "@/lib/order";
 import { slugError, toSlug } from "@/lib/slug";
 import type { Group, Item, Profile, SiteData, View } from "@/lib/types";
 
@@ -31,12 +33,12 @@ export default function Admin({ initial, storage }: { initial: SiteData; storage
   const notify = (text: string, bad?: boolean) => setToast({ text, bad });
 
   return (
-    <div className="min-h-dvh pb-32">
+    <div className="min-h-dvh overflow-x-clip pb-32">
       <header className="sticky top-0 z-30 border-b border-line bg-ink/85 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-5">
           <div className="flex items-center gap-5">
             <a href="/" target="_blank" className="label text-paper">
-              {data.profile.name} <span className="text-faint">— Admin</span>
+              <span className="hidden sm:inline">{data.profile.name} </span><span className="text-faint">Admin ↗</span>
             </a>
           </div>
           <nav className="flex items-center gap-1" aria-label="Admin sections">
@@ -52,8 +54,8 @@ export default function Admin({ initial, storage }: { initial: SiteData; storage
                 <span className="relative">{t === "content" ? "Items" : t}</span>
               </button>
             ))}
-            <button onClick={() => logoutAction().then(() => location.reload())} className="label ml-3 text-faint hover:text-paper">
-              Sign out
+            <button onClick={() => logoutAction().then(() => location.reload())} className="label ml-1 px-2 text-faint hover:text-paper sm:ml-3">
+              <span className="sm:hidden">Exit</span><span className="hidden sm:inline">Sign out</span>
             </button>
           </nav>
         </div>
@@ -171,7 +173,7 @@ function ViewsTab({ data, setData, origin, notify }: TabProps & { origin: string
                   {v.featured.length > 0 && <> · {v.featured.length} pinned</>}
                 </p>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
                 <Btn onClick={() => copy(v.slug)}>Copy link</Btn>
                 <a href={`/${v.slug}`} target="_blank" className="label px-2 text-mute hover:text-paper">Open ↗</a>
                 <Btn onClick={() => setEditing(v)}>Edit</Btn>
@@ -214,35 +216,48 @@ function ViewEditor({
   onSaved: (v: View, originalSlug?: string) => void;
   notify: (t: string, bad?: boolean) => void;
 }) {
+  const initialOrder = useMemo(() => {
+    const lead = (view?.groups ?? []).filter((g) => data.groups.some((x) => x.id === g));
+    return [...lead, ...data.groups.map((g) => g.id).filter((id) => !lead.includes(id))];
+  }, [data.groups, view]);
   const [label, setLabel] = useState(view?.label ?? "");
   const [slug, setSlug] = useState(view?.slug ?? "");
   const [slugTouched, setSlugTouched] = useState(Boolean(view));
   const [note, setNote] = useState(view?.note ?? "");
-  const [groups, setGroups] = useState<string[]>(view?.groups ?? []);
+  const [order, setOrder] = useState<string[]>(initialOrder);
   const [featured, setFeatured] = useState<string[]>(view?.featured ?? []);
+  const [step, setStep] = useState<"sections" | "pin" | "preview">("sections");
   const [pending, start] = useTransition();
 
   const effSlug = slugTouched ? toSlug(slug) : toSlug(label);
   const err = effSlug ? slugError(effSlug) : null;
   const taken = data.views.some((v) => v.slug === effSlug && v.slug !== view?.slug);
+  const composed = useMemo(() => compose(data, { groups: order, featured }), [data, order, featured]);
 
   const save = () =>
     start(async () => {
-      const r = await saveViewAction({ originalSlug: view?.slug, slug: effSlug, label, note, groups, featured });
+      const r = await saveViewAction({ originalSlug: view?.slug, slug: effSlug, label, note, groups: order, featured });
       if (!r.ok) return notify(r.error, true);
       onSaved(r.data!, view?.slug);
     });
 
+  const togglePin = (id: string) =>
+    setFeatured((f) => (f.includes(id) ? f.filter((x) => x !== id) : [...f, id]));
+
   return (
     <section>
-      <button onClick={onCancel} className="label text-mute hover:text-paper">← All views</button>
-      <h1 className="mt-4 font-serif text-4xl leading-none sm:text-5xl">{view ? "Edit view" : "New view"}</h1>
+      <button onClick={onCancel} className="label -ml-1 p-1 text-mute hover:text-paper">← All views</button>
+      <h1 className="mt-3 font-serif text-4xl leading-none sm:text-5xl">{view ? "Edit view" : "New view"}</h1>
 
-      <div className="mt-8 grid gap-5 sm:grid-cols-2">
-        <Field label="Name" hint="Shown at the top of the page as “Selected for …”">
-          <Input value={label} onChange={setLabel} placeholder="Real estate clients" autoFocus />
+      <div className="mt-7 grid gap-4 sm:grid-cols-2 sm:gap-5">
+        <Field label="Name" hint="Shown on the page as “Selected for …”">
+          <Input value={label} onChange={setLabel} placeholder="Real estate clients" autoFocus={!view} />
         </Field>
-        <Field label="Keyword (link)" hint={err ?? (taken ? "Already used by another view" : `${host}/${effSlug || "keyword"}`)} bad={Boolean(err || taken)}>
+        <Field
+          label="Link keyword"
+          hint={err ?? (taken ? "Already used by another view" : `${host}/${effSlug || "keyword"}`)}
+          bad={Boolean(err || taken)}
+        >
           <Input
             value={slugTouched ? slug : toSlug(label)}
             onChange={(v) => {
@@ -259,33 +274,49 @@ function ViewEditor({
         </div>
       </div>
 
-      <div className="mt-10 grid gap-10 lg:grid-cols-2">
-        <PickList
-          title="Sections first"
-          help="These lead, in this order. All other sections follow in the default order."
-          chosen={groups}
-          setChosen={setGroups}
-          options={data.groups.map((g) => ({
-            id: g.id,
-            title: g.title,
-            meta: `${data.items.filter((i) => i.groupId === g.id && !i.hidden).length} works`,
-          }))}
-        />
-        <PickList
-          title="Pinned works"
-          help="Shown first, as the large feature and the row below it."
-          chosen={featured}
-          setChosen={setFeatured}
-          searchable
-          options={data.items
-            .filter((i) => !i.hidden)
-            .map((i) => ({ id: i.id, title: i.title, meta: data.groups.find((g) => g.id === i.groupId)?.title ?? "", thumb: i.thumb }))}
-        />
+      <div className="sticky top-14 z-20 -mx-5 mt-8 border-b border-line bg-ink/90 px-5 py-2.5 backdrop-blur-md lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none">
+        <div className="flex gap-1">
+          {(
+            [
+              ["sections", "1 · Order"],
+              ["pin", `2 · Pin${featured.length ? ` (${featured.length})` : ""}`],
+              ["preview", "Preview"],
+            ] as const
+          ).map(([k, t]) => (
+            <button
+              key={k}
+              onClick={() => setStep(k)}
+              className={`label relative whitespace-nowrap rounded-full px-3.5 py-2 transition-colors ${k === "preview" ? "lg:hidden" : ""} ${
+                step === k ? "text-ink" : "text-mute hover:text-paper"
+              }`}
+            >
+              {step === k && (
+                <motion.span layoutId="step" className="absolute inset-0 rounded-full bg-paper" transition={{ type: "spring", duration: 0.35, bounce: 0.1 }} />
+              )}
+              <span className="relative">{t}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-5 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className={`min-w-0 ${step === "preview" ? "hidden lg:block" : ""}`}>
+          {step !== "pin" ? (
+            <SectionOrder data={data} order={order} setOrder={setOrder} onReset={() => setOrder(data.groups.map((g) => g.id))} />
+          ) : (
+            <PinGrid data={data} featured={featured} setFeatured={setFeatured} toggle={togglePin} />
+          )}
+        </div>
+        <div className={`min-w-0 ${step === "preview" ? "" : "hidden lg:block"}`}>
+          <div className="lg:sticky lg:top-20">
+            <PreviewPanel composed={composed} name={data.profile.name} label={label} />
+          </div>
+        </div>
       </div>
 
       <SaveBar>
-        <span className="label hidden text-faint sm:inline">{host}/{effSlug || "keyword"}</span>
-        <div className="flex gap-2">
+        <span className="label hidden truncate text-faint sm:inline">{host}/{effSlug || "keyword"}</span>
+        <div className="ml-auto flex gap-2">
           <Btn onClick={onCancel}>Cancel</Btn>
           <Btn primary disabled={pending || !effSlug || Boolean(err) || taken} onClick={save}>
             {pending ? "Saving…" : "Save & copy link"}
@@ -293,6 +324,251 @@ function ViewEditor({
         </div>
       </SaveBar>
     </section>
+  );
+}
+
+function SectionOrder({
+  data,
+  order,
+  setOrder,
+  onReset,
+}: {
+  data: SiteData;
+  order: string[];
+  setOrder: (v: string[]) => void;
+  onReset: () => void;
+}) {
+  const byId = new Map(data.groups.map((g) => [g.id, g]));
+  const visible = (gid: string) => data.items.filter((i) => i.groupId === gid && !i.hidden);
+  const move = (id: string, to: number) => {
+    const next = order.filter((x) => x !== id);
+    next.splice(Math.max(0, Math.min(to, next.length)), 0, id);
+    setOrder(next);
+  };
+  const isDefault = order.join() === data.groups.map((g) => g.id).join();
+
+  return (
+    <div>
+      <div className="flex items-start justify-between gap-4">
+        <p className="text-[13px] leading-relaxed text-mute">
+          Tap <span className="text-paper">Top</span> on what this client should see first, or drag the handle.
+        </p>
+        {!isDefault && (
+          <button onClick={onReset} className="label shrink-0 text-faint hover:text-paper">Reset</button>
+        )}
+      </div>
+      <Reorder.Group axis="y" values={order} onReorder={setOrder} className="mt-4 flex flex-col gap-1.5">
+        {order.map((id, idx) => {
+          const g = byId.get(id);
+          if (!g) return null;
+          const its = visible(id);
+          return (
+            <DragRow key={id} value={id}>
+              <span className={`label w-6 shrink-0 ${idx < 3 ? "text-glow" : "text-faint"}`}>{String(idx + 1).padStart(2, "0")}</span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[14px]">{g.title}</p>
+                <div className="mt-1.5 flex items-center gap-1 overflow-hidden">
+                  {its.slice(0, 4).map((i, k) => (
+                    <MiniThumb key={i.id} item={i} className={`w-9 sm:w-12 ${k === 3 ? "hidden sm:flex" : ""}`} />
+                  ))}
+                  <span className="label ml-1 text-faint">{its.length}</span>
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center">
+                {idx > 0 && (
+                  <button
+                    onClick={() => move(id, 0)}
+                    aria-label="Move to top"
+                    className="label mr-0.5 rounded-full border border-line px-2.5 py-1.5 text-mute transition-colors hover:border-paper/30 hover:text-paper active:scale-[0.97]"
+                  >
+                    <span className="sm:hidden">Top</span>
+                    <span className="hidden sm:inline">Move to top</span>
+                  </button>
+                )}
+                <IconBtn label="Move up" onClick={() => move(id, idx - 1)} disabled={idx === 0}>↑</IconBtn>
+                <IconBtn label="Move down" onClick={() => move(id, idx + 1)} disabled={idx === order.length - 1}>↓</IconBtn>
+              </div>
+            </DragRow>
+          );
+        })}
+      </Reorder.Group>
+    </div>
+  );
+}
+
+function PinGrid({
+  data,
+  featured,
+  setFeatured,
+  toggle,
+}: {
+  data: SiteData;
+  featured: string[];
+  setFeatured: (v: string[]) => void;
+  toggle: (id: string) => void;
+}) {
+  const [q, setQ] = useState("");
+  const byId = new Map(data.items.map((i) => [i.id, i]));
+  const match = (i: Item) => !i.hidden && (!q || i.title.toLowerCase().includes(q.toLowerCase()));
+
+  return (
+    <div>
+      <p className="text-[13px] leading-relaxed text-mute">
+        Pinned works open the page. The first one is the large feature. Tap a work to pin or unpin it.
+      </p>
+
+      <Reorder.Group axis="y" values={featured} onReorder={setFeatured} className="mt-4 flex flex-col gap-1.5">
+        {featured.length === 0 && (
+          <li className="rounded-md border border-dashed border-line px-4 py-5 text-center text-[13px] text-faint">
+            Nothing pinned. The main site&rsquo;s featured work is used.
+          </li>
+        )}
+        {featured.map((id, idx) => {
+          const it = byId.get(id);
+          if (!it) return null;
+          return (
+            <DragRow key={id} value={id}>
+              <span className="label w-6 shrink-0 text-glow">{String(idx + 1).padStart(2, "0")}</span>
+              <MiniThumb item={it} className="w-16" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[14px]">{it.title}</span>
+                <span className="label block text-faint">{idx === 0 ? "Large feature" : "Featured row"}</span>
+              </span>
+              {idx > 0 && (
+                <button
+                  onClick={() => setFeatured([id, ...featured.filter((x) => x !== id)])}
+                  className="label mr-1 hidden rounded-full border border-line px-2.5 py-1.5 text-mute hover:text-paper sm:inline"
+                >
+                  Make lead
+                </button>
+              )}
+              <IconBtn label="Unpin" onClick={() => toggle(id)}>×</IconBtn>
+            </DragRow>
+          );
+        })}
+      </Reorder.Group>
+
+      <div className="mt-8 flex items-center justify-between gap-3">
+        <p className="label text-faint">All works</p>
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search…"
+          className="h-9 w-44 rounded-md border border-line bg-ink-2 px-2.5 text-[13px] outline-none focus:border-paper/30"
+        />
+      </div>
+      <div className="mt-3 flex flex-col gap-6">
+        {data.groups.map((g) => {
+          const its = data.items.filter((i) => i.groupId === g.id && match(i));
+          if (!its.length) return null;
+          return (
+            <div key={g.id}>
+              <p className="mb-2 text-[13px] text-mute">{g.title}</p>
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-5">
+                {its.map((i) => {
+                  const n = featured.indexOf(i.id);
+                  const on = n >= 0;
+                  return (
+                    <button
+                      key={i.id}
+                      onClick={() => toggle(i.id)}
+                      aria-pressed={on}
+                      title={i.title}
+                      className="group min-w-0 text-left"
+                    >
+                      <div
+                        className={`relative overflow-hidden rounded-[3px] ring-offset-2 ring-offset-ink transition-[box-shadow,transform] duration-150 active:scale-[0.97] ${
+                          on ? "ring-2 ring-glow" : "ring-0"
+                        }`}
+                      >
+                        <MiniThumb item={i} className="w-full" />
+                        {on && (
+                          <span className="label absolute top-1 left-1 rounded-full bg-glow px-1.5 py-0.5 text-ink">{n + 1}</span>
+                        )}
+                      </div>
+                      <p className={`mt-1 line-clamp-2 text-[11px] leading-tight ${on ? "text-paper" : "text-faint group-hover:text-mute"}`}>
+                        {i.title}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Miniature of the finished page, with index numbers (only shown here, never on the public site). */
+function PreviewPanel({ composed, name, label }: { composed: ReturnType<typeof compose>; name: string; label: string }) {
+  const [lead, ...rest] = composed.featured;
+  let n = 0;
+  const num = () => String(++n).padStart(3, "0");
+  return (
+    <div className="overflow-hidden rounded-xl border border-line bg-ink-2">
+      <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
+        <span className="label text-paper">Preview</span>
+        <span className="label text-faint">{composed.total} works</span>
+      </div>
+      <div className="max-h-[70dvh] overflow-y-auto px-4 pt-4 pb-6 lg:max-h-[calc(100dvh-11rem)]">
+        <p className="label text-[9px] text-mute">
+          <span className="text-glow">●</span> Selected for {label || "…"}
+        </p>
+        <p className="mt-1 font-serif text-2xl leading-none">{name}</p>
+        {lead && (
+          <div className="mt-4">
+            <div className="relative">
+              <MiniThumb item={lead} className="w-full" />
+              <span className="label absolute top-1.5 left-1.5 rounded bg-ink/80 px-1 text-[9px] text-glow">{num()}</span>
+            </div>
+            <p className="mt-1 truncate text-[11px] text-mute">{lead.title}</p>
+            {rest.length > 0 && (
+              <div className="mt-2 grid grid-cols-3 gap-1.5">
+                {rest.map((i) => (
+                  <PreviewTile key={i.id} item={i} n={num()} />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        <AnimatePresence initial={false}>
+          {composed.sections.map((s) => (
+            <motion.div key={s.id} layout="position" transition={{ duration: 0.25, ease: EASE }} className="mt-5">
+              <p className="font-serif text-[15px] leading-none">{s.title}</p>
+              <div className="mt-2 grid grid-cols-3 gap-1.5">
+                {s.items.map((i) => (
+                  <PreviewTile key={i.id} item={i} n={num()} />
+                ))}
+              </div>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+}
+
+function PreviewTile({ item, n }: { item: Item; n: string }) {
+  return (
+    <div className="relative" title={item.title}>
+      <MiniThumb item={item} className="w-full" />
+      <span className="label absolute top-1 left-1 rounded bg-ink/80 px-1 text-[8px] text-faint">{n}</span>
+    </div>
+  );
+}
+
+function MiniThumb({ item, className = "" }: { item: Item; className?: string }) {
+  return item.thumb ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={item.thumb} alt="" loading="lazy" decoding="async" className={`aspect-video shrink-0 rounded-[2px] bg-ink-3 object-cover ${className}`} />
+  ) : (
+    <span
+      className={`flex aspect-video shrink-0 items-end overflow-hidden rounded-[2px] bg-[radial-gradient(120%_90%_at_100%_0%,#2a2721_0%,#151514_60%)] p-1 ${className}`}
+    >
+      <span className="line-clamp-2 font-serif text-[9px] leading-[1.05] text-paper/70 italic">{item.title}</span>
+    </span>
   );
 }
 
@@ -721,14 +997,78 @@ function AddItem({
 function ProfileTab({ data, setData, notify }: TabProps) {
   const [p, setP] = useState<Profile>(data.profile);
   const [pending, start] = useTransition();
+  const [uploading, startUpload] = useTransition();
   const set = (k: keyof Profile) => (v: string) => setP((x) => ({ ...x, [k]: v }));
   const dirty = JSON.stringify(p) !== JSON.stringify(data.profile);
+
+  const upload = (file: File) =>
+    startUpload(async () => {
+      try {
+        const blob = await resizeImage(file, 1200);
+        const form = new FormData();
+        form.set("photo", new File([blob], "photo.jpg", { type: "image/jpeg" }));
+        const r = await uploadPhotoAction(form);
+        if (!r.ok) return notify(r.error, true);
+        setP((x) => ({ ...x, photo: r.data!, showPhoto: true }));
+        notify("Photo uploaded. Save to publish it.");
+      } catch {
+        notify("Could not read that image", true);
+      }
+    });
 
   return (
     <section className="max-w-2xl">
       <h1 className="font-serif text-4xl leading-none sm:text-5xl">Site details</h1>
       <p className="mt-3 text-[14px] text-mute">Shown in the header, title and footer of every page and view.</p>
-      <div className="mt-8 grid gap-5 sm:grid-cols-2">
+
+      <div className="mt-8 rounded-lg border border-line bg-ink-2 p-4 sm:p-5">
+        <div className="flex items-center gap-4">
+          {p.photo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={p.photo} alt="" className="aspect-[4/5] w-20 shrink-0 rounded-[3px] object-cover" />
+          ) : (
+            <span className="flex aspect-[4/5] w-20 shrink-0 items-center justify-center rounded-[3px] bg-ink-3 text-[11px] text-faint">
+              No photo
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px]">Your photo</p>
+            <p className="mt-1 text-[13px] text-mute">Shown next to your name on the main site and every view.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <label className="inline-flex h-9 cursor-pointer items-center rounded-md border border-line px-3.5 text-[13px] font-medium transition-colors hover:bg-ink-3">
+                {uploading ? "Uploading…" : p.photo ? "Replace" : "Upload photo"}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  disabled={uploading}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) upload(f);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+              {data.profile.avatar && p.photo !== data.profile.avatar && (
+                <Btn onClick={() => setP((x) => ({ ...x, photo: data.profile.avatar, showPhoto: true }))}>Use Linktree photo</Btn>
+              )}
+              {p.photo && (
+                <Btn danger onClick={() => setP((x) => ({ ...x, photo: null, showPhoto: false }))}>Remove</Btn>
+              )}
+            </div>
+          </div>
+        </div>
+        <div className="mt-4 flex items-center justify-between gap-4 border-t border-line pt-4">
+          <span className="text-[14px]">Show my photo on the site</span>
+          <Switch
+            checked={Boolean(p.showPhoto && p.photo)}
+            disabled={!p.photo}
+            onChange={(v) => setP((x) => ({ ...x, showPhoto: v }))}
+          />
+        </div>
+      </div>
+
+      <div className="mt-6 grid gap-5 sm:grid-cols-2">
         <Field label="Name"><Input value={p.name} onChange={set("name")} placeholder="Mouryaila" /></Field>
         <Field label="Role"><Input value={p.role} onChange={set("role")} placeholder="DOP" /></Field>
         <div className="sm:col-span-2">
@@ -737,24 +1077,61 @@ function ProfileTab({ data, setData, notify }: TabProps) {
         <Field label="Instagram URL"><Input value={p.instagram ?? ""} onChange={set("instagram")} placeholder="https://instagram.com/…" /></Field>
         <Field label="Linktree URL" hint="Used by “Sync from Linktree”"><Input value={p.linktree ?? ""} onChange={set("linktree")} /></Field>
       </div>
-      <div className="mt-8 flex justify-end gap-2">
-        <Btn disabled={!dirty} onClick={() => setP(data.profile)}>Discard</Btn>
-        <Btn
-          primary
-          disabled={!dirty || pending}
-          onClick={() =>
-            start(async () => {
-              const r = await saveProfileAction(p);
-              if (!r.ok) return notify(r.error, true);
-              setData((d) => ({ ...d, profile: p }));
-              notify("Saved");
-            })
-          }
-        >
-          {pending ? "Saving…" : "Save"}
-        </Btn>
-      </div>
+
+      <AnimatePresence>
+        {dirty && (
+          <SaveBar animated>
+            <span className="text-[13px] text-mute">Unsaved changes</span>
+            <div className="flex gap-2">
+              <Btn onClick={() => setP(data.profile)}>Discard</Btn>
+              <Btn
+                primary
+                disabled={pending}
+                onClick={() =>
+                  start(async () => {
+                    const r = await saveProfileAction(p);
+                    if (!r.ok) return notify(r.error, true);
+                    setData((d) => ({ ...d, profile: p }));
+                    notify("Saved");
+                  })
+                }
+              >
+                {pending ? "Saving…" : "Save"}
+              </Btn>
+            </div>
+          </SaveBar>
+        )}
+      </AnimatePresence>
     </section>
+  );
+}
+
+/** Downscale on the device before upload: keeps uploads small and pages fast. */
+async function resizeImage(file: File, max: number): Promise<Blob> {
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bmp.width * scale);
+  canvas.height = Math.round(bmp.height * scale);
+  canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("encode"))), "image/jpeg", 0.86));
+}
+
+function Switch({ checked, onChange, disabled }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  return (
+    <button
+      role="switch"
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={`relative h-6 w-10 shrink-0 rounded-full transition-colors duration-200 disabled:opacity-40 ${checked ? "bg-glow" : "bg-ink-3"}`}
+    >
+      <motion.span
+        animate={{ x: checked ? 18 : 2 }}
+        transition={{ type: "spring", duration: 0.3, bounce: 0.15 }}
+        className="absolute top-0.5 left-0 block size-5 rounded-full bg-paper shadow"
+      />
+    </button>
   );
 }
 

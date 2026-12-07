@@ -22,6 +22,9 @@ export type Profile = {
   instagram?: string | null;
   avatar?: string | null;
   linktree?: string | null;
+  /** Owner photo (served from /media/...). Shown on pages only when showPhoto is true. */
+  photo?: string | null;
+  showPhoto?: boolean;
 };
 
 /** A shareable ordered view. `groups` lead in this order; the rest follow in default order.
