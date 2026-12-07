@@ -15,7 +15,7 @@ export function compose(data: SiteData, a: Arrangement = {}): Composed {
   const hiddenGroups = new Set(a.hiddenGroups ?? []);
   const visible = data.items.filter((i) => !i.hidden && !hiddenItems.has(i.id) && !hiddenGroups.has(i.groupId));
   const byId = new Map(visible.map((i) => [i.id, i]));
-  const featured = (a.featured?.length ? a.featured : data.home.featured)
+  const featured = (a.featured ?? data.home.featured)
     .map((id) => byId.get(id))
     .filter((i): i is Item => Boolean(i));
   const featuredIds = new Set(featured.map((i) => i.id));

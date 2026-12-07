@@ -12,7 +12,8 @@ import {
   uploadPhotoAction,
 } from "@/app/admin/actions";
 import { PLATFORM_LABEL, platformOf, thumbFor } from "@/lib/media";
-import { compose, orderItems } from "@/lib/order";
+import { compose } from "@/lib/order";
+import ViewArranger from "@/components/admin/ViewArranger";
 import { slugError, toSlug } from "@/lib/slug";
 import type { Group, Item, Profile, SiteData, View } from "@/lib/types";
 
@@ -226,11 +227,11 @@ function ViewEditor({
   const [slugTouched, setSlugTouched] = useState(Boolean(view));
   const [note, setNote] = useState(view?.note ?? "");
   const [order, setOrder] = useState<string[]>(initialOrder);
-  const [featured, setFeatured] = useState<string[]>(view?.featured ?? []);
+  const [featured, setFeatured] = useState<string[]>(view?.featured ?? data.home.featured);
   const [itemOrder, setItemOrder] = useState<Record<string, string[]>>(view?.itemOrder ?? {});
   const [hiddenItems, setHiddenItems] = useState<string[]>(view?.hiddenItems ?? []);
   const [hiddenGroups, setHiddenGroups] = useState<string[]>(view?.hiddenGroups ?? []);
-  const [step, setStep] = useState<"sections" | "pin" | "preview">("sections");
+  const [step, setStep] = useState<"sections" | "preview">("sections");
   const [pending, start] = useTransition();
 
   const effSlug = slugTouched ? toSlug(slug) : toSlug(label);
@@ -257,9 +258,6 @@ function ViewEditor({
       if (!r.ok) return notify(r.error, true);
       onSaved(r.data!, view?.slug);
     });
-
-  const togglePin = (id: string) =>
-    setFeatured((f) => (f.includes(id) ? f.filter((x) => x !== id) : [...f, id]));
 
   return (
     <section>
@@ -291,12 +289,11 @@ function ViewEditor({
         </div>
       </div>
 
-      <div className="sticky top-14 z-20 -mx-5 mt-8 border-b border-line bg-ink/90 px-5 py-2.5 backdrop-blur-md lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none">
+      <div className="sticky top-14 z-20 -mx-5 mt-8 border-b lg:hidden border-line bg-ink/90 px-5 py-2.5 backdrop-blur-md lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none">
         <div className="flex gap-1">
           {(
             [
-              ["sections", "1 · Arrange"],
-              ["pin", `2 · Highlight${featured.length ? ` (${featured.length})` : ""}`],
+              ["sections", "Arrange"],
               ["preview", "Preview"],
             ] as const
           ).map(([k, t]) => (
@@ -316,29 +313,35 @@ function ViewEditor({
         </div>
       </div>
 
-      <div className="mt-5 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="mt-5 grid grid-cols-1 gap-10 lg:mt-8 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className={`min-w-0 ${step === "preview" ? "hidden lg:block" : ""}`}>
-          {step !== "pin" ? (
-            <Arrange
-              data={data}
-              order={order}
-              setOrder={setOrder}
-              itemOrder={itemOrder}
-              setItemOrder={setItemOrder}
-              hiddenItems={hiddenItems}
-              setHiddenItems={setHiddenItems}
-              hiddenGroups={hiddenGroups}
-              setHiddenGroups={setHiddenGroups}
-              onReset={() => {
-                setOrder(data.groups.map((g) => g.id));
-                setItemOrder({});
-                setHiddenItems([]);
-                setHiddenGroups([]);
-              }}
-            />
-          ) : (
-            <PinGrid data={data} featured={featured} setFeatured={setFeatured} toggle={togglePin} />
-          )}
+          <ViewArranger
+            data={data}
+            order={order}
+            setOrder={setOrder}
+            featured={featured}
+            setFeatured={setFeatured}
+            itemOrder={itemOrder}
+            setItemOrder={setItemOrder}
+            hiddenItems={hiddenItems}
+            setHiddenItems={setHiddenItems}
+            hiddenGroups={hiddenGroups}
+            setHiddenGroups={setHiddenGroups}
+            changed={
+              order.join() !== data.groups.map((g) => g.id).join() ||
+              featured.join() !== data.home.featured.join() ||
+              Object.keys(itemOrder).length > 0 ||
+              hiddenItems.length > 0 ||
+              hiddenGroups.length > 0
+            }
+            onReset={() => {
+              setOrder(data.groups.map((g) => g.id));
+              setFeatured(data.home.featured);
+              setItemOrder({});
+              setHiddenItems([]);
+              setHiddenGroups([]);
+            }}
+          />
         </div>
         <div className={`min-w-0 ${step === "preview" ? "" : "hidden lg:block"}`}>
           <div className="lg:sticky lg:top-20">
@@ -357,284 +360,6 @@ function ViewEditor({
         </div>
       </SaveBar>
     </section>
-  );
-}
-
-function Arrange({
-  data,
-  order,
-  setOrder,
-  itemOrder,
-  setItemOrder,
-  hiddenItems,
-  setHiddenItems,
-  hiddenGroups,
-  setHiddenGroups,
-  onReset,
-}: {
-  data: SiteData;
-  order: string[];
-  setOrder: (v: string[]) => void;
-  itemOrder: Record<string, string[]>;
-  setItemOrder: React.Dispatch<React.SetStateAction<Record<string, string[]>>>;
-  hiddenItems: string[];
-  setHiddenItems: React.Dispatch<React.SetStateAction<string[]>>;
-  hiddenGroups: string[];
-  setHiddenGroups: React.Dispatch<React.SetStateAction<string[]>>;
-  onReset: () => void;
-}) {
-  const [open, setOpen] = useState<string | null>(null);
-  const byId = new Map(data.groups.map((g) => [g.id, g]));
-  const itemsOf = (gid: string) =>
-    orderItems(
-      data.items.filter((i) => i.groupId === gid && !i.hidden),
-      itemOrder[gid],
-    );
-  const move = (id: string, to: number) => {
-    const next = order.filter((x) => x !== id);
-    next.splice(Math.max(0, Math.min(to, next.length)), 0, id);
-    setOrder(next);
-  };
-  const moveItem = (gid: string, ids: string[], id: string, to: number) => {
-    const next = ids.filter((x) => x !== id);
-    next.splice(Math.max(0, Math.min(to, next.length)), 0, id);
-    setItemOrder((o) => ({ ...o, [gid]: next }));
-  };
-  const flip = (set: React.Dispatch<React.SetStateAction<string[]>>, id: string) =>
-    set((xs) => (xs.includes(id) ? xs.filter((x) => x !== id) : [...xs, id]));
-  const changed =
-    order.join() !== data.groups.map((g) => g.id).join() ||
-    Object.keys(itemOrder).length > 0 ||
-    hiddenItems.length > 0 ||
-    hiddenGroups.length > 0;
-
-  return (
-    <div>
-      <div className="flex items-start justify-between gap-4">
-        <p className="text-[13px] leading-relaxed text-mute">
-          Move sections with <span className="text-paper">Top</span>, the arrows or the handle. Tap a section to reorder
-          its works. The <span className="text-paper">eye</span> shows or leaves out a section or a single work.
-        </p>
-        {changed && (
-          <button onClick={onReset} className="label shrink-0 text-faint hover:text-paper">Reset</button>
-        )}
-      </div>
-      <Reorder.Group axis="y" values={order} onReorder={setOrder} className="mt-4 flex flex-col gap-1.5">
-        {order.map((id, idx) => {
-          const g = byId.get(id);
-          if (!g) return null;
-          const its = itemsOf(id);
-          if (!its.length) return null;
-          const off = hiddenGroups.includes(id);
-          const shown = its.filter((i) => !hiddenItems.includes(i.id));
-          const isOpen = open === id && !off;
-          return (
-            <DragRow key={id} value={id} column>
-              <div className="flex w-full min-w-0 items-center gap-2">
-                <button
-                  onClick={() => !off && setOpen(isOpen ? null : id)}
-                  aria-expanded={isOpen}
-                  className={`min-w-0 flex-1 text-left transition-opacity ${off ? "opacity-35" : ""}`}
-                >
-                  <span className="flex items-center gap-1.5">
-                    <span className={`truncate text-[14px] ${off ? "line-through" : ""}`}>{g.title}</span>
-                    {!off && (
-                      <span className={`text-[10px] text-faint transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} aria-hidden>
-                        ▾
-                      </span>
-                    )}
-                  </span>
-                  <span className="mt-1.5 flex items-center gap-1 overflow-hidden">
-                    {shown.slice(0, 4).map((i, k) => (
-                      <MiniThumb key={i.id} item={i} className={`w-9 sm:w-12 ${k === 3 ? "hidden sm:flex" : ""}`} />
-                    ))}
-                    {shown.length < its.length && !off && (
-                      <span className="label ml-1 text-faint">{its.length - shown.length} left out</span>
-                    )}
-                  </span>
-                </button>
-                <div className="flex shrink-0 items-center">
-                  {idx > 0 && !off && (
-                    <button
-                      onClick={() => move(id, 0)}
-                      aria-label="Move to top"
-                      className="label mr-0.5 rounded-full border border-line px-2.5 py-1.5 text-mute transition-colors hover:border-paper/30 hover:text-paper active:scale-[0.97]"
-                    >
-                      Top
-                    </button>
-                  )}
-                  <span className="hidden sm:contents">
-                    <IconBtn label="Move up" onClick={() => move(id, idx - 1)} disabled={idx === 0}>↑</IconBtn>
-                    <IconBtn label="Move down" onClick={() => move(id, idx + 1)} disabled={idx === order.length - 1}>↓</IconBtn>
-                  </span>
-                  <EyeToggle on={!off} onClick={() => flip(setHiddenGroups, id)} what="section" />
-                </div>
-              </div>
-              <AnimatePresence initial={false}>
-                {isOpen && (
-                  <motion.div
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: "auto", opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.25, ease: EASE }}
-                    className="w-full overflow-hidden"
-                  >
-                    <Reorder.Group
-                      axis="y"
-                      values={its.map((i) => i.id)}
-                      onReorder={(ids) => setItemOrder((o) => ({ ...o, [id]: ids }))}
-                      className="flex flex-col gap-1 pt-2 pb-0.5"
-                    >
-                      {its.map((it, k) => {
-                        const ids = its.map((i) => i.id);
-                        const gone = hiddenItems.includes(it.id);
-                        return (
-                          <DragRow key={it.id} value={it.id} inner>
-                            <span className={`flex min-w-0 flex-1 items-center gap-2.5 transition-opacity ${gone ? "opacity-35" : ""}`}>
-                              <MiniThumb item={it} className="w-12 sm:w-14" />
-                              <span className={`line-clamp-2 min-w-0 text-[12.5px] leading-snug ${gone ? "line-through" : ""}`}>{it.title}</span>
-                            </span>
-                            <span className="flex shrink-0 items-center">
-                              <IconBtn label="Move up" onClick={() => moveItem(id, ids, it.id, k - 1)} disabled={k === 0}>↑</IconBtn>
-                              <IconBtn label="Move down" onClick={() => moveItem(id, ids, it.id, k + 1)} disabled={k === ids.length - 1}>↓</IconBtn>
-                              <EyeToggle on={!gone} onClick={() => flip(setHiddenItems, it.id)} what="work" />
-                            </span>
-                          </DragRow>
-                        );
-                      })}
-                    </Reorder.Group>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </DragRow>
-          );
-        })}
-      </Reorder.Group>
-    </div>
-  );
-}
-
-/** Show or leave out a section or work in this view. */
-function EyeToggle({ on, onClick, what }: { on: boolean; onClick: () => void; what: string }) {
-  return (
-    <button
-      onClick={onClick}
-      aria-pressed={!on}
-      aria-label={on ? `Leave this ${what} out` : `Show this ${what}`}
-      title={on ? `Leave this ${what} out` : `Show this ${what}`}
-      className={`flex h-7 w-8 shrink-0 items-center justify-center rounded transition-colors hover:bg-ink-3 ${on ? "text-mute hover:text-paper" : "text-faint"}`}
-    >
-      <svg viewBox="0 0 20 12" width="17" height="11" className="overflow-visible" aria-hidden>
-        <path d="M1 6 Q 10 -2.6 19 6 Q 10 14.6 1 6 Z" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round" />
-        {on ? <circle cx="10" cy="6" r="2.4" fill="currentColor" /> : <path d="M2 11 L18 1" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" />}
-      </svg>
-    </button>
-  );
-}
-
-function PinGrid({
-  data,
-  featured,
-  setFeatured,
-  toggle,
-}: {
-  data: SiteData;
-  featured: string[];
-  setFeatured: (v: string[]) => void;
-  toggle: (id: string) => void;
-}) {
-  const [q, setQ] = useState("");
-  const byId = new Map(data.items.map((i) => [i.id, i]));
-  const match = (i: Item) => !i.hidden && (!q || i.title.toLowerCase().includes(q.toLowerCase()));
-
-  return (
-    <div>
-      <p className="text-[13px] leading-relaxed text-mute">
-        Highlights sit at the very top of this link, above every section. The first one is the large banner, the
-        rest form a row under it. Tap a work to add or remove it.
-      </p>
-
-      <Reorder.Group axis="y" values={featured} onReorder={setFeatured} className="mt-4 flex flex-col gap-1.5">
-        {featured.length === 0 && (
-          <li className="rounded-md border border-dashed border-line px-4 py-5 text-center text-[13px] text-faint">
-            No highlights yet. The main site&rsquo;s featured work is used.
-          </li>
-        )}
-        {featured.map((id, idx) => {
-          const it = byId.get(id);
-          if (!it) return null;
-          return (
-            <DragRow key={id} value={id}>
-              <span className="label w-6 shrink-0 text-glow">{String(idx + 1).padStart(2, "0")}</span>
-              <MiniThumb item={it} className="w-16" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[14px]">{it.title}</span>
-                <span className="label block text-faint">{idx === 0 ? "Large banner" : "Row under the banner"}</span>
-              </span>
-              {idx > 0 && (
-                <button
-                  onClick={() => setFeatured([id, ...featured.filter((x) => x !== id)])}
-                  className="label mr-1 hidden rounded-full border border-line px-2.5 py-1.5 text-mute hover:text-paper sm:inline"
-                >
-                  Make lead
-                </button>
-              )}
-              <IconBtn label="Remove highlight" onClick={() => toggle(id)}>×</IconBtn>
-            </DragRow>
-          );
-        })}
-      </Reorder.Group>
-
-      <div className="mt-8 flex items-center justify-between gap-3">
-        <p className="label text-faint">All works</p>
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Search…"
-          className="h-9 w-44 rounded-md border border-line bg-ink-2 px-2.5 text-[13px] outline-none focus:border-paper/30"
-        />
-      </div>
-      <div className="mt-3 flex flex-col gap-6">
-        {data.groups.map((g) => {
-          const its = data.items.filter((i) => i.groupId === g.id && match(i));
-          if (!its.length) return null;
-          return (
-            <div key={g.id}>
-              <p className="mb-2 text-[13px] text-mute">{g.title}</p>
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-5">
-                {its.map((i) => {
-                  const n = featured.indexOf(i.id);
-                  const on = n >= 0;
-                  return (
-                    <button
-                      key={i.id}
-                      onClick={() => toggle(i.id)}
-                      aria-pressed={on}
-                      title={i.title}
-                      className="group min-w-0 text-left"
-                    >
-                      <div
-                        className={`relative overflow-hidden rounded-[3px] ring-offset-2 ring-offset-ink transition-[box-shadow,transform] duration-150 active:scale-[0.97] ${
-                          on ? "ring-2 ring-glow" : "ring-0"
-                        }`}
-                      >
-                        <MiniThumb item={i} className="w-full" />
-                        {on && (
-                          <span className="label absolute top-1 left-1 rounded-full bg-glow px-1.5 py-0.5 text-ink">{n + 1}</span>
-                        )}
-                      </div>
-                      <p className={`mt-1 line-clamp-2 text-[11px] leading-tight ${on ? "text-paper" : "text-faint group-hover:text-mute"}`}>
-                        {i.title}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
   );
 }
 
