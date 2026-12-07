@@ -54,7 +54,8 @@ export const getData = async () => normalize(await cachedRead());
 export const getFreshData = readRaw;
 
 export async function saveData(data: SiteData) {
-  const body = JSON.stringify({ ...data, updatedAt: new Date().toISOString() });
+  const updatedAt = new Date().toISOString();
+  const body = JSON.stringify({ ...data, updatedAt });
   if (hasBlob()) {
     await put(BLOB_PATH, body, {
       access: "private",
@@ -63,6 +64,12 @@ export async function saveData(data: SiteData) {
       contentType: "application/json",
       cacheControlMaxAge: 60,
     });
+    // Storage takes a few seconds to serve the new copy everywhere. Wait for it (up to ~12s),
+    // so a link copied right after saving opens with the change.
+    for (let i = 0; i < 16; i++) {
+      if ((await readRaw()).updatedAt === updatedAt) break;
+      await new Promise((r) => setTimeout(r, 750));
+    }
     return;
   }
   if (process.env.VERCEL) throw new Error("Storage is not connected. Connect a Vercel Blob store to this project.");
