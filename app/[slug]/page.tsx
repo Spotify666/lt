@@ -1,19 +1,24 @@
 import Portfolio from "@/components/Portfolio";
 import { compose } from "@/lib/order";
-import { getData } from "@/lib/store";
+import { getData, getFreshData } from "@/lib/store";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 type Params = { params: Promise<{ slug: string }> };
 
-export const dynamicParams = true;
-export async function generateStaticParams() {
-  return [];
-}
+// Rendered per request (data itself is cached), so a link works the moment it is saved and
+// a keyword that once did not exist is never stuck as "not found".
+export const dynamic = "force-dynamic";
 
 async function findView(slug: string) {
-  const data = await getData();
-  const view = data.views.find((v) => v.slug === slug.toLowerCase());
+  const key = slug.toLowerCase();
+  let data = await getData();
+  let view = data.views.find((v) => v.slug === key);
+  if (!view && /^[a-z0-9-]{1,60}$/.test(key)) {
+    // Not in the cached copy: check the stored file before saying "not found".
+    data = await getFreshData();
+    view = data.views.find((v) => v.slug === key);
+  }
   return { data, view };
 }
 
