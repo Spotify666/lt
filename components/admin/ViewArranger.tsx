@@ -1,12 +1,10 @@
 "use client";
 
-import { AnimatePresence, Reorder, motion, useDragControls } from "motion/react";
-import { useRef, useState } from "react";
+import { Reorder, useDragControls } from "motion/react";
 import { orderItems } from "@/lib/order";
 import type { Item, SiteData } from "@/lib/types";
 
 const EASE = [0.23, 1, 0.32, 1] as const;
-const HL = "__highlights";
 
 type Props = {
   data: SiteData;
@@ -32,12 +30,11 @@ const shift = (ids: string[], id: string, to: number) => {
 
 /**
  * The view as a playlist: one row per section, works side by side in each row.
- * Rows move up and down and can be hidden. Tap a work to move it, highlight it or remove it;
- * on a computer, works and rows can also be dragged.
+ * Rows move up and down and can be hidden. Every work has its own buttons to move it,
+ * highlight it or remove it; on a computer, works and rows can also be dragged.
  */
 export default function ViewArranger(p: Props) {
   const { data, order, featured, hiddenItems, hiddenGroups } = p;
-  const [sel, setSel] = useState<{ row: string; id: string } | null>(null);
   const byGroup = new Map(data.groups.map((g) => [g.id, g]));
   const itemById = new Map(data.items.map((i) => [i.id, i]));
   const cellsOf = (gid: string) => orderItems(data.items.filter((i) => i.groupId === gid && !i.hidden), p.itemOrder[gid]);
@@ -50,12 +47,16 @@ export default function ViewArranger(p: Props) {
   const moveRow = (gid: string, to: number) => p.setOrder(shift(order, gid, to));
 
   return (
-    <div className="flex flex-col gap-3" onClick={(e) => e.target === e.currentTarget && setSel(null)}>
+    <div className="flex flex-col gap-3">
       <div className="flex items-start justify-between gap-4">
-        <p className="text-[13px] leading-relaxed text-mute">
-          Each row is a section of the link, top to bottom. <span className="text-paper">Tap a work</span> to move it,
-          put it in Highlights or remove it. Use the arrows on a row to move the whole section.
-        </p>
+        <div className="flex flex-col gap-1.5 text-[13px] leading-relaxed text-mute">
+          <p>Each row is one section of the link, top to bottom.</p>
+          <p>
+            <span className="text-paper">Row:</span> ↑ ↓ to move it, <span className="text-paper">Hide</span> to leave it out.
+            <br />
+            <span className="text-paper">Work:</span> ‹ › to move it in its row, ★ to put it at the top, ✕ to remove it.
+          </p>
+        </div>
         {p.changed && (
           <button onClick={p.onReset} className="label shrink-0 text-faint hover:text-paper">Reset</button>
         )}
@@ -64,28 +65,17 @@ export default function ViewArranger(p: Props) {
       {/* Highlights row: always first on the page */}
       <RowShell title="Highlights" note={hl.length ? "Top of the page. The first is the big banner." : null} accent>
         {hl.length === 0 ? (
-          <p className="px-1 py-6 text-[13px] text-faint">Tap any work below and choose ★ Highlight to put it at the very top.</p>
+          <p className="px-1 py-6 text-[13px] text-faint">Tap ★ on any work below to put it at the very top.</p>
         ) : (
           <Cells
-            row={HL}
-            ids={hl.map((i) => i.id)}
             items={hl}
-            sel={sel}
-            setSel={setSel}
             onReorder={(ids) => p.setFeatured(ids)}
-            hiddenItems={[]}
-            featured={[]}
+            onMove={(id, to) => p.setFeatured((f) => shift(f, id, to))}
+            onRemove={(id) => toggle(p.setFeatured, id)}
+            removeLabel="Remove from highlights"
             first
           />
         )}
-        <Toolbar
-          open={sel?.row === HL}
-          index={sel ? featured.indexOf(sel.id) : -1}
-          count={featured.length}
-          onMove={(to) => sel && p.setFeatured((f) => shift(f, sel.id, to))}
-          onDone={() => setSel(null)}
-          actions={[{ label: "Remove from highlights", run: () => sel && (toggle(p.setFeatured, sel.id), setSel(null)) }]}
-        />
       </RowShell>
 
       <Reorder.Group axis="y" values={rows} onReorder={(r) => p.setOrder([...r, ...order.filter((g) => !r.includes(g))])} className="flex flex-col gap-3">
@@ -94,9 +84,6 @@ export default function ViewArranger(p: Props) {
           const ids = cells.map((i) => i.id);
           const off = hiddenGroups.includes(gid);
           const out = cells.filter((i) => hiddenItems.includes(i.id)).length;
-          const selected = sel?.row === gid ? sel.id : null;
-          const isOut = selected ? hiddenItems.includes(selected) : false;
-          const isHl = selected ? featured.includes(selected) : false;
           return (
             <SectionRow
               key={gid}
@@ -108,50 +95,23 @@ export default function ViewArranger(p: Props) {
               isLast={idx === rows.length - 1}
               onUp={() => moveRow(gid, idx - 1)}
               onDown={() => moveRow(gid, idx + 1)}
-              onHide={() => {
-                toggle(p.setHiddenGroups, gid);
-                setSel(null);
-              }}
+              onHide={() => toggle(p.setHiddenGroups, gid)}
             >
               {!off && (
-                <>
-                  <Cells
-                    row={gid}
-                    ids={ids}
-                    items={cells}
-                    sel={sel}
-                    setSel={setSel}
-                    onReorder={(next) => p.setItemOrder((o) => ({ ...o, [gid]: next }))}
-                    hiddenItems={hiddenItems}
-                    featured={featured}
-                  />
-                  <Toolbar
-                    open={Boolean(selected)}
-                    index={selected ? ids.indexOf(selected) : -1}
-                    count={ids.length}
-                    onMove={(to) => selected && p.setItemOrder((o) => ({ ...o, [gid]: shift(ids, selected, to) }))}
-                    onDone={() => setSel(null)}
-                    actions={
-                      isOut
-                        ? [{ label: "Put back", run: () => selected && toggle(p.setHiddenItems, selected) }]
-                        : [
-                            {
-                              label: isHl ? "★ Unhighlight" : "★ Highlight",
-                              run: () => selected && toggle(p.setFeatured, selected),
-                            },
-                            {
-                              label: "Remove",
-                              danger: true,
-                              run: () => {
-                                if (!selected) return;
-                                toggle(p.setHiddenItems, selected);
-                                p.setFeatured((f) => f.filter((x) => x !== selected));
-                              },
-                            },
-                          ]
-                    }
-                  />
-                </>
+                <Cells
+                  items={cells}
+                  onReorder={(next) => p.setItemOrder((o) => ({ ...o, [gid]: next }))}
+                  onMove={(id, to) => p.setItemOrder((o) => ({ ...o, [gid]: shift(ids, id, to) }))}
+                  isOut={(id) => hiddenItems.includes(id)}
+                  isStar={(id) => featured.includes(id)}
+                  onStar={(id) => toggle(p.setFeatured, id)}
+                  onRemove={(id) => {
+                    toggle(p.setHiddenItems, id);
+                    p.setFeatured((f) => f.filter((x) => x !== id));
+                  }}
+                  onRestore={(id) => toggle(p.setHiddenItems, id)}
+                  removeLabel="Remove from this link"
+                />
               )}
             </SectionRow>
           );
@@ -254,66 +214,75 @@ function RoundBtn({ label, onClick, disabled, children }: { label: string; onCli
 }
 
 function Cells({
-  row,
-  ids,
   items,
-  sel,
-  setSel,
   onReorder,
-  hiddenItems,
-  featured,
+  onMove,
+  isOut = () => false,
+  isStar,
+  onStar,
+  onRemove,
+  onRestore,
+  removeLabel,
   first,
 }: {
-  row: string;
-  ids: string[];
   items: Item[];
-  sel: { row: string; id: string } | null;
-  setSel: (v: { row: string; id: string } | null) => void;
   onReorder: (ids: string[]) => void;
-  hiddenItems: string[];
-  featured: string[];
+  onMove: (id: string, to: number) => void;
+  isOut?: (id: string) => boolean;
+  isStar?: (id: string) => boolean;
+  onStar?: (id: string) => void;
+  onRemove: (id: string) => void;
+  onRestore?: (id: string) => void;
+  removeLabel: string;
   first?: boolean;
 }) {
-  const dragged = useRef(false);
+  const ids = items.map((i) => i.id);
   const fine = typeof window !== "undefined" && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
   return (
     <div className="no-scrollbar -mx-3 mt-2.5 overflow-x-auto px-3">
-      <Reorder.Group as="div" axis="x" values={ids} onReorder={onReorder} layoutScroll className="flex w-max gap-2">
+      <Reorder.Group as="div" axis="x" values={ids} onReorder={onReorder} layoutScroll className="flex w-max gap-2.5">
         {items.map((it, k) => {
-          const on = sel?.row === row && sel.id === it.id;
-          const out = hiddenItems.includes(it.id);
-          const star = featured.includes(it.id);
+          const out = isOut(it.id);
+          const star = isStar?.(it.id) ?? false;
           return (
             <Reorder.Item
               as="div"
               key={it.id}
               value={it.id}
               dragListener={fine}
-              onDragStart={() => (dragged.current = true)}
-              onDragEnd={() => setTimeout(() => (dragged.current = false), 0)}
               transition={{ duration: 0.2, ease: EASE }}
               whileDrag={{ scale: 1.04, zIndex: 5 }}
-              className="shrink-0"
+              className={`shrink-0 ${first && k === 0 ? "w-[160px] sm:w-[176px]" : "w-[124px] sm:w-[136px]"}`}
+              title={it.title}
             >
-              <button
-                onClick={() => !dragged.current && setSel(on ? null : { row, id: it.id })}
-                aria-pressed={on}
-                title={it.title}
-                className={`block text-left ${first && k === 0 ? "w-[148px] sm:w-[176px]" : "w-[112px] sm:w-[132px]"}`}
-              >
-                <span
-                  className={`relative block overflow-hidden rounded-[3px] ring-offset-2 ring-offset-ink-2 transition-[box-shadow,opacity,filter] duration-200 ${
-                    on ? "ring-2 ring-paper" : ""
-                  } ${out ? "opacity-60 grayscale" : ""}`}
-                >
-                  <Thumb item={it} />
-                  {star && !out && <span className="absolute top-1 right-1 rounded-full bg-glow px-1.5 text-[10px] leading-4 text-ink">★</span>}
-                  {out && <span className="label absolute inset-0 flex items-center justify-center bg-ink/55 text-paper">Removed</span>}
-                </span>
-                <span className={`mt-1.5 line-clamp-2 text-[11px] leading-tight ${on ? "text-paper" : out ? "text-faint line-through" : "text-mute"}`}>
-                  {it.title}
-                </span>
-              </button>
+              <span className={`relative block overflow-hidden rounded-[3px] transition-[opacity,filter] duration-200 ${out ? "opacity-60 grayscale" : ""}`}>
+                <Thumb item={it} />
+                {star && !out && <span className="absolute top-1 left-1 rounded-full bg-glow px-1.5 text-[10px] leading-4 text-ink">★</span>}
+                {out && <span className="label absolute inset-0 flex items-center justify-center bg-ink/55 text-paper">Removed</span>}
+              </span>
+              <span className={`mt-1.5 line-clamp-1 text-[11px] leading-tight ${out ? "text-faint line-through" : "text-mute"}`}>{it.title}</span>
+              <span className="mt-1.5 flex items-center gap-1">
+                {out ? (
+                  <button
+                    onClick={() => onRestore?.(it.id)}
+                    onPointerDownCapture={(e) => e.stopPropagation()}
+                    className="label h-7 flex-1 rounded-full border border-line text-mute transition-colors hover:border-paper/30 hover:text-paper active:scale-[0.97]"
+                  >
+                    Put back
+                  </button>
+                ) : (
+                  <>
+                    <CellBtn label="Move left" onClick={() => onMove(it.id, k - 1)} disabled={k === 0}>‹</CellBtn>
+                    <CellBtn label="Move right" onClick={() => onMove(it.id, k + 1)} disabled={k === items.length - 1}>›</CellBtn>
+                    {onStar && (
+                      <CellBtn label={star ? "Remove from highlights" : "Highlight at the top"} onClick={() => onStar(it.id)} active={star}>
+                        ★
+                      </CellBtn>
+                    )}
+                    <CellBtn label={removeLabel} onClick={() => onRemove(it.id)} danger>✕</CellBtn>
+                  </>
+                )}
+              </span>
             </Reorder.Item>
           );
         })}
@@ -322,52 +291,38 @@ function Cells({
   );
 }
 
-function Toolbar({
-  open,
-  index,
-  count,
-  onMove,
-  onDone,
-  actions,
+function CellBtn({
+  label,
+  onClick,
+  disabled,
+  active,
+  danger,
+  children,
 }: {
-  open: boolean;
-  index: number;
-  count: number;
-  onMove: (to: number) => void;
-  onDone: () => void;
-  actions: { label: string; run: () => void; danger?: boolean }[];
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  active?: boolean;
+  danger?: boolean;
+  children: React.ReactNode;
 }) {
   return (
-    <AnimatePresence initial={false}>
-      {open && index >= 0 && (
-        <motion.div
-          initial={{ height: 0, opacity: 0 }}
-          animate={{ height: "auto", opacity: 1 }}
-          exit={{ height: 0, opacity: 0 }}
-          transition={{ duration: 0.22, ease: EASE }}
-          className="overflow-hidden"
-        >
-          <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line pt-3">
-            <RoundBtn label="Move to start" onClick={() => onMove(0)} disabled={index === 0}>⇤</RoundBtn>
-            <RoundBtn label="Move left" onClick={() => onMove(index - 1)} disabled={index === 0}>←</RoundBtn>
-            <RoundBtn label="Move right" onClick={() => onMove(index + 1)} disabled={index === count - 1}>→</RoundBtn>
-            <span className="mx-1 h-5 w-px bg-line" />
-            {actions.map((a) => (
-              <button
-                key={a.label}
-                onClick={a.run}
-                className={`label h-8 rounded-full border px-3 transition-colors active:scale-[0.97] ${
-                  a.danger ? "border-red-400/30 text-red-300 hover:border-red-300/60" : "border-line text-mute hover:border-paper/30 hover:text-paper"
-                }`}
-              >
-                {a.label}
-              </button>
-            ))}
-            <button onClick={onDone} className="label ml-auto h-8 px-2 text-faint hover:text-paper">Done</button>
-          </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <button
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      disabled={disabled}
+      onPointerDownCapture={(e) => e.stopPropagation()}
+      className={`flex h-7 flex-1 items-center justify-center rounded-full border text-[13px] leading-none transition-colors active:scale-[0.94] disabled:opacity-20 disabled:active:scale-100 ${
+        active
+          ? "border-glow/60 bg-glow/15 text-glow"
+          : danger
+            ? "border-line text-faint hover:border-red-300/50 hover:text-red-300"
+            : "border-line text-mute hover:border-paper/30 hover:text-paper"
+      }`}
+    >
+      {children}
+    </button>
   );
 }
 
