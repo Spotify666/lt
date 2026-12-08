@@ -48,16 +48,6 @@ export default function Portfolio({ profile, composed, viewLabel, viewNote }: Pr
             <div className="leak" aria-hidden />
             <div className="flex items-end justify-between gap-8">
               <div className="min-w-0">
-                {photo && (
-                  <m.img
-                    src={photo}
-                    alt={profile.name}
-                    initial={{ opacity: 0, scale: 0.96 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ duration: 0.5, ease: EASE }}
-                    className="mb-6 size-16 rounded-full object-cover ring-1 ring-line sm:hidden"
-                  />
-                )}
                 <m.p initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="label text-mute">
                   {viewLabel ? (
                     <>
@@ -73,20 +63,23 @@ export default function Portfolio({ profile, composed, viewLabel, viewNote }: Pr
                   transition={{ duration: 0.55, ease: EASE, delay: 0.04 }}
                   className="mt-4 font-serif text-[clamp(3.1rem,10vw,9.5rem)] leading-[0.9] tracking-[-0.02em] text-balance sm:mt-5"
                 >
-                  {profile.name}
-                  <span className="text-mute italic"> {profile.role}</span>
+                  {profile.name}{" "}
+                  {/* role and photo stay together on one line */}
+                  <span className="whitespace-nowrap">
+                    <span className="text-mute italic">{profile.role}</span>
+                    {photo && (
+                      <m.img
+                        src={photo}
+                        alt={profile.name}
+                        initial={{ opacity: 0, scale: 0.9 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        transition={{ duration: 0.6, ease: EASE, delay: 0.15 }}
+                        className="ml-[0.18em] inline-block size-[0.8em] rounded-full object-cover align-[-0.06em] ring-1 ring-paper/15"
+                      />
+                    )}
+                  </span>
                 </m.h1>
               </div>
-              {photo && (
-                <m.img
-                  src={photo}
-                  alt={profile.name}
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.6, ease: EASE, delay: 0.08 }}
-                  className="hidden aspect-[4/5] w-[clamp(9rem,15vw,15rem)] shrink-0 rounded-[3px] object-cover sm:block"
-                />
-              )}
             </div>
             <m.div
               initial={{ opacity: 0 }}
