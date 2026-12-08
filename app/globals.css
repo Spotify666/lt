@@ -21,7 +21,7 @@
 html { background: var(--color-ink); scroll-behavior: smooth; scroll-padding-top: 7.5rem; overflow-x: clip; }
 body { overflow-x: clip; }
 body {
-  background: var(--color-ink);
+  /* background comes from html, so the grain (z-index -1) shows on the page but never over images */
   color: var(--color-paper);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -33,7 +33,7 @@ body {
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .label { font-family: var(--font-mono); font-size: 0.6875rem; letter-spacing: 0.08em; text-transform: uppercase; }
 .grain::after {
-  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 60; opacity: 0.035;
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: -1; opacity: 0.035;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

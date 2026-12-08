@@ -119,7 +119,7 @@ export default function Portfolio({ profile, composed, viewLabel, viewNote }: Pr
                       src={lead.thumb.replace("hqdefault", "maxresdefault")}
                       fallback={lead.thumb}
                       eager
-                      className="opacity-80 group-hover:scale-[1.015] group-hover:opacity-100"
+                      className="group-hover:scale-[1.015]"
                     />
                   ) : (
                     <Placeholder item={lead} big />
@@ -300,7 +300,7 @@ function Card({ item, group, onOpen }: { item: Item; group: string; onOpen: (i: 
     >
       <div className="relative aspect-video overflow-hidden rounded-[3px] bg-ink-2">
         {item.thumb ? (
-          <Img src={item.thumb} className="opacity-90 saturate-[.62] group-hover:scale-[1.03] group-hover:opacity-100 group-hover:saturate-100" />
+          <Img src={item.thumb} className="group-hover:scale-[1.03]" />
         ) : (
           <Placeholder item={item} />
         )}
