@@ -151,7 +151,7 @@ export async function saveProfileAction(profile: Profile): Promise<Result> {
     data.profile = {
       ...data.profile,
       name: profile.name.trim() || "Mourya Ila",
-      role: profile.role.trim() || "DOP",
+      role: profile.role.trim(),
       intro: profile.intro?.trim() ?? "",
       instagram: profile.instagram?.trim() || null,
       linktree: profile.linktree?.trim() || data.profile.linktree,

@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { data, view } = await findView(slug);
   if (!view) return {};
   return {
-    title: { absolute: `${data.profile.name}, ${data.profile.role} | ${view.label}` },
+    title: { absolute: `${[data.profile.name, data.profile.role].filter(Boolean).join(", ")} | ${view.label}` },
     description: view.note || data.profile.intro,
     robots: { index: false, follow: false },
   };

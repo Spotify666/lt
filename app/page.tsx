@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { profile } = await getData();
-  return { title: { absolute: `${profile.name}, ${profile.role}` }, description: profile.intro };
+  return { title: { absolute: [profile.name, profile.role].filter(Boolean).join(", ") }, description: profile.intro };
 }
 
 export default async function Home() {
