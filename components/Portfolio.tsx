@@ -77,7 +77,7 @@ export default function Portfolio({ profile, composed, viewLabel, viewNote }: Pr
                       initial={{ opacity: 0, scale: 0.9 }}
                       animate={{ opacity: 1, scale: 1 }}
                       transition={{ duration: 0.6, ease: EASE, delay: 0.15 }}
-                      className="size-[max(0.95em,4.5rem)] shrink-0 rounded-full object-cover ring-1 ring-paper/15"
+                      className="size-[max(1.4em,4.5rem)] shrink-0 rounded-full object-cover ring-1 ring-paper/15"
                     />
                   )}
                 </m.h1>
