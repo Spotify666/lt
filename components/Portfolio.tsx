@@ -111,12 +111,13 @@ export default function Portfolio({ profile, composed, viewLabel, viewNote }: Pr
                 onClick={() => open(lead)}
                 onPointerEnter={warmPlayer}
                 data-cursor={isPlayable(lead) ? "Play" : "Open"}
-                className="frame-lines group relative block w-full overflow-hidden bg-ink-2 text-left sm:rounded-[3px]"
+                className="group block w-full text-left"
               >
-                <div className="aspect-[4/3] sm:aspect-[2.2/1]">
+                {/* The image as it is: full frame, true colour, nothing laid over it. */}
+                <div className="frame-lines relative aspect-video overflow-hidden bg-ink-2 sm:rounded-[3px]">
                   {lead.thumb ? (
                     <Img
-                      src={lead.thumb.replace("hqdefault", "maxresdefault")}
+                      src={hiRes(lead.thumb)}
                       fallback={lead.thumb}
                       eager
                       className="group-hover:scale-[1.015]"
@@ -125,11 +126,10 @@ export default function Portfolio({ profile, composed, viewLabel, viewNote }: Pr
                     <Placeholder item={lead} big />
                   )}
                 </div>
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink via-ink/45 to-transparent to-70%" />
-                <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 p-5 sm:p-8">
+                <div className="flex items-end justify-between gap-4 px-5 pt-5 sm:px-0 sm:pt-6">
                   <div className="min-w-0">
-                    <p className="label text-paper/70">Featured</p>
-                    <p className="mt-2 max-w-[28ch] font-serif text-[1.9rem] leading-[1.05] text-balance sm:text-5xl">{lead.title}</p>
+                    <p className="label text-mute">Featured</p>
+                    <p className="mt-2 max-w-[32ch] font-serif text-[1.9rem] leading-[1.05] text-balance sm:text-5xl">{lead.title}</p>
                   </div>
                   <PlayBadge item={lead} large />
                 </div>
@@ -300,7 +300,7 @@ function Card({ item, group, onOpen }: { item: Item; group: string; onOpen: (i: 
     >
       <div className="relative aspect-video overflow-hidden rounded-[3px] bg-ink-2">
         {item.thumb ? (
-          <Img src={item.thumb} className="group-hover:scale-[1.03]" />
+          <Img src={hiRes(item.thumb)} fallback={item.thumb} className="group-hover:scale-[1.03]" />
         ) : (
           <Placeholder item={item} />
         )}
@@ -315,11 +315,26 @@ function Card({ item, group, onOpen }: { item: Item; group: string; onOpen: (i: 
 }
 
 /** Image that fades in once decoded, so thumbnails never pop in. */
+/** YouTube's full-resolution still (1280px) instead of the 480px default; the default is the fallback. */
+const hiRes = (src: string) => src.replace(/\/hqdefault\.jpg$/, "/maxresdefault.jpg");
+
 function Img({ src, fallback, eager, className = "" }: { src: string; fallback?: string; eager?: boolean; className?: string }) {
   const ref = useRef<HTMLImageElement>(null);
   const [loaded, setLoaded] = useState(false);
+  // Largest first: 1280px, then 640px, then the given fallback.
+  const step = (img: HTMLImageElement) => {
+    if (!fallback) return setLoaded(true);
+    if (img.src.includes("/maxresdefault.jpg")) img.src = img.src.replace("/maxresdefault.jpg", "/sddefault.jpg");
+    else if (img.src !== fallback) img.src = fallback;
+    else setLoaded(true);
+  };
+  // The image may have finished (or failed) before the page became interactive.
   useEffect(() => {
-    if (ref.current?.complete && ref.current.naturalWidth > 0) setLoaded(true);
+    const img = ref.current;
+    if (!img?.complete) return;
+    if (img.naturalWidth > 120) setLoaded(true);
+    else step(img);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
     // eslint-disable-next-line @next/next/no-img-element
@@ -331,13 +346,11 @@ function Img({ src, fallback, eager, className = "" }: { src: string; fallback?:
       fetchPriority={eager ? "high" : "auto"}
       decoding="async"
       onLoad={(e) => {
-        // YouTube serves a 120px grey placeholder when maxres is missing.
-        if (fallback && e.currentTarget.naturalWidth <= 120) e.currentTarget.src = fallback;
+        // YouTube serves a 120px grey placeholder when a size is missing.
+        if (fallback && e.currentTarget.naturalWidth <= 120) step(e.currentTarget);
         else setLoaded(true);
       }}
-      onError={(e) => {
-        if (fallback && e.currentTarget.src !== fallback) e.currentTarget.src = fallback;
-      }}
+      onError={(e) => step(e.currentTarget)}
       className={`h-full w-full object-cover transition-[transform,opacity,filter] duration-700 ease-[var(--ease-out-quint)] ${
         loaded ? "" : "!opacity-0"
       } ${className}`}
